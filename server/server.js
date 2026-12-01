@@ -6,6 +6,7 @@ import { Server } from 'socket.io';
 import mongoose from 'mongoose';
 import sessionsRouter from './routes/sessions.js';
 import incidentsRouter from './routes/incidents.js';
+import { registerStateSyncHandlers } from './sockets/stateSync.js';
 
 dotenv.config();
 
@@ -44,13 +45,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/incidents', incidentsRouter);
 
-io.on('connection', (socket) => {
-  console.log(`[Socket.io] Client connected: ${socket.id}`);
-
-  socket.on('disconnect', (reason) => {
-    console.log(`[Socket.io] Client disconnected: ${socket.id} (${reason})`);
-  });
-});
+registerStateSyncHandlers(io);
 
 async function startServer() {
   try {
