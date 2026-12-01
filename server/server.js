@@ -4,6 +4,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { Server } from 'socket.io';
 import mongoose from 'mongoose';
+import sessionsRouter from './routes/sessions.js';
+import incidentsRouter from './routes/incidents.js';
 
 dotenv.config();
 
@@ -39,6 +41,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api/sessions', sessionsRouter);
+app.use('/api/incidents', incidentsRouter);
+
 io.on('connection', (socket) => {
   console.log(`[Socket.io] Client connected: ${socket.id}`);
 
@@ -50,13 +55,13 @@ io.on('connection', (socket) => {
 async function startServer() {
   try {
     if (process.env.MONGO_URI) {
-      await mongoose.connect(MONGO_URI);
+      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2500 });
       console.log('[MongoDB] Connected');
     } else {
-      console.log('[MongoDB] MONGO_URI not set, skipping initial DB connection');
+      console.log('[MongoDB] MONGO_URI not set, using in-memory fallback store');
     }
   } catch (err) {
-    console.warn(`[MongoDB] Connection warning: ${err.message}`);
+    console.warn(`[MongoDB] Unavailable (${err.message}); using in-memory fallback store`);
   }
 
   httpServer.listen(PORT, () => {
