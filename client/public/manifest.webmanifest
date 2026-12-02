@@ -1,0 +1,12 @@
+{
+  "name": "OpsResume — StateSync Web",
+  "short_name": "OpsResume",
+  "description": "Resilient, self-resuming DevOps incident & operations workspace powered by StateSync.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#020617",
+  "background_color": "#020617",
+  "categories": ["developer", "productivity", "utilities"]
+}
