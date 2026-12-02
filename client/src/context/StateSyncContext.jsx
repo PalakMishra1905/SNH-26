@@ -464,6 +464,61 @@ export function StateSyncProvider({ children }) {
     }
   }, [flushOutbox]);
 
+  const resetDemoSession = useCallback(async () => {
+    const sid = sessionIdRef.current;
+    if (!sid) return;
+
+    const queued = await getOutboxMutations(sid);
+    if (queued.length > 0) {
+      await clearOutboxMutations(queued.map((item) => item.id));
+    }
+    setPendingOutboxCount(0);
+
+    let nextState = { ...DEFAULT_STATE };
+    let nextIncidents = [];
+    let nextVersion = versionRef.current + 1;
+    let updatedAt = new Date().toISOString();
+
+    if (!simulatedOfflineRef.current && (typeof navigator === 'undefined' || navigator.onLine)) {
+      try {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}/reset`, {
+          method: 'POST',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.session) {
+            nextState = { ...DEFAULT_STATE, ...(data.session.state || {}) };
+            nextVersion = data.session.version ?? nextVersion;
+            updatedAt = data.session.lastSyncedAt || updatedAt;
+          }
+          if (Array.isArray(data.incidents)) {
+            nextIncidents = data.incidents;
+          }
+        }
+      } catch {
+        // Fallback to local reset if server is unreachable
+      }
+    }
+
+    setState(nextState);
+    setIncidents(nextIncidents);
+    setVersion(nextVersion);
+
+    await saveSnapshot({
+      sessionId: sid,
+      state: nextState,
+      incidents: nextIncidents,
+      version: nextVersion,
+      updatedAt,
+    });
+
+    setResumeBanner({
+      source: 'indexeddb',
+      message: 'Demo incident room reset',
+      timestamp: Date.now(),
+    });
+  }, []);
+
   const value = {
     sessionId,
     deviceId,
@@ -485,6 +540,7 @@ export function StateSyncProvider({ children }) {
     clearHandoffEvent,
     clearResumeBanner,
     toggleSimulatedOffline,
+    resetDemoSession,
   };
 
   return <StateSyncContext.Provider value={value}>{children}</StateSyncContext.Provider>;

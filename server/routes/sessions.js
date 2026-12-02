@@ -155,4 +155,81 @@ router.patch('/:sessionId/state', async (req, res) => {
   }
 });
 
+/**
+ * POST /api/sessions/:sessionId/reset
+ * Reset session state to defaults, increment version, and re-seed 3 DevOps incidents.
+ */
+router.post('/:sessionId/reset', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const now = new Date();
+    const defaultState = buildDefaultSessionState();
+
+    if (isDbConnected()) {
+      let existing = await Session.findOne({ sessionId });
+      if (!existing) {
+        existing = await Session.create({
+          sessionId,
+          title: 'Active Incident Room',
+          state: defaultState,
+          version: 1,
+          lastSyncedAt: now,
+        });
+      } else {
+        existing.state = defaultState;
+        existing.version = (existing.version || 1) + 1;
+        existing.lastSyncedAt = now;
+        existing.markModified('state');
+        await existing.save();
+      }
+
+      await Incident.deleteMany({ sessionId });
+      const seeds = createSeedIncidents(sessionId).map(({ _id, createdAt, updatedAt, ...rest }) => rest);
+      const incidents = await Incident.insertMany(seeds);
+
+      return res.status(200).json({
+        session: existing.toObject(),
+        incidents,
+        storage: 'mongodb',
+      });
+    }
+
+    const existing = memoryStore.sessions.get(sessionId);
+    const nowIso = now.toISOString();
+    const updatedSession = {
+      ...(existing || {
+        sessionId,
+        title: 'Active Incident Room',
+        connectedDevices: [],
+        createdAt: nowIso,
+      }),
+      state: defaultState,
+      version: existing ? (existing.version || 1) + 1 : 1,
+      lastSyncedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    memoryStore.sessions.set(sessionId, updatedSession);
+
+    for (const [id, item] of memoryStore.incidents.entries()) {
+      if (item.sessionId === sessionId) {
+        memoryStore.incidents.delete(id);
+      }
+    }
+
+    const incidents = createSeedIncidents(sessionId);
+    for (const inc of incidents) {
+      memoryStore.incidents.set(inc._id, inc);
+    }
+
+    return res.status(200).json({
+      session: updatedSession,
+      incidents,
+      storage: 'memory-fallback',
+    });
+  } catch (err) {
+    console.error('[POST /api/sessions/:sessionId/reset] Error:', err);
+    return res.status(500).json({ error: 'Failed to reset session', details: err.message });
+  }
+});
+
 export default router;

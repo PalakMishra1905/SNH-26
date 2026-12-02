@@ -6,6 +6,7 @@ import {
   Laptop,
   PlusCircle,
   Radio,
+  RotateCcw,
   Smartphone,
   Users,
   X,
@@ -35,6 +36,7 @@ export function HandoffModal({ open, onClose }) {
     connectedDevices,
     switchSession,
     triggerHandoff,
+    resetDemoSession,
   } = useStateSync();
 
   const [copied, setCopied] = useState(false);
@@ -104,6 +106,17 @@ export function HandoffModal({ open, onClose }) {
     try {
       await switchSession();
       setJoinInput('');
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      await resetDemoSession();
+      onClose?.();
     } finally {
       setSwitching(false);
     }
@@ -257,21 +270,34 @@ export function HandoffModal({ open, onClose }) {
 
         {/* Session Switcher */}
         <div className="border-t border-slate-800 pt-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
               <ArrowRightLeft className="w-3.5 h-3.5 text-cyan-400" />
               Session Switcher
             </span>
 
-            <button
-              type="button"
-              onClick={handleNewSession}
-              disabled={switching}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-mono transition-colors disabled:opacity-50"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>New Incident Room</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                disabled={switching}
+                title="Reset current session state and re-seed 3 DevOps incidents"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/90 hover:border-amber-500/40 hover:text-amber-300 text-slate-300 text-xs font-mono transition-colors disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Demo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNewSession}
+                disabled={switching}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-mono transition-colors disabled:opacity-50"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>New Incident Room</span>
+              </button>
+            </div>
           </div>
 
           <form onSubmit={handleJoinSession} className="flex gap-2">
