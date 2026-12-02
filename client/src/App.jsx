@@ -1,20 +1,41 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { Radio, X } from 'lucide-react';
+import { CheckCircle2, Database, Radio, RefreshCw, X } from 'lucide-react';
 import { StateSyncProvider, useStateSync } from './context/StateSyncContext.jsx';
 import { useScrollResume } from './hooks/useScrollResume.js';
+import { cn } from './lib/cn.js';
 import { TopCommandBar } from './components/ops/TopCommandBar.jsx';
 import { IncidentBoard } from './components/ops/IncidentBoard.jsx';
 import { RunbookPanel } from './components/ops/RunbookPanel.jsx';
 import { TimelineView } from './components/ops/TimelineView.jsx';
 import { HandoffModal } from './components/handoff/HandoffModal.jsx';
 
+const RESUME_BANNER_STYLES = {
+  indexeddb: {
+    container: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-200',
+    icon: Database,
+    iconColor: 'text-cyan-400',
+  },
+  peer: {
+    container: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+    icon: RefreshCw,
+    iconColor: 'text-emerald-400',
+  },
+  'outbox-flushed': {
+    container: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+    icon: CheckCircle2,
+    iconColor: 'text-emerald-400',
+  },
+};
+
 function OpsResumeShell() {
-  const { state, handoffEvent, clearHandoffEvent } = useStateSync();
+  const { state, handoffEvent, clearHandoffEvent, resumeBanner, clearResumeBanner } =
+    useStateSync();
   const [handoffOpen, setHandoffOpen] = useState(false);
 
   const shellRef = useRef(null);
   const toastRef = useRef(null);
+  const resumeBannerRef = useRef(null);
   useScrollResume();
 
   useEffect(() => {
@@ -49,6 +70,28 @@ function OpsResumeShell() {
 
     return () => window.clearTimeout(timer);
   }, [handoffEvent, clearHandoffEvent]);
+
+  useEffect(() => {
+    if (!resumeBanner) return undefined;
+
+    if (resumeBannerRef.current) {
+      gsap.fromTo(
+        resumeBannerRef.current,
+        { y: -10, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }
+      );
+    }
+
+    const timer = window.setTimeout(() => {
+      clearResumeBanner();
+    }, 7000);
+
+    return () => window.clearTimeout(timer);
+  }, [resumeBanner, clearResumeBanner]);
+
+  const bannerConfig =
+    RESUME_BANNER_STYLES[resumeBanner?.source] || RESUME_BANNER_STYLES.indexeddb;
+  const BannerIcon = bannerConfig.icon;
 
   return (
     <div ref={shellRef} className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -86,6 +129,29 @@ function OpsResumeShell() {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {resumeBanner && (
+          <div className="flex justify-center">
+            <div
+              ref={resumeBannerRef}
+              className={cn(
+                'inline-flex items-center gap-2.5 rounded-full border px-4 py-1.5 text-xs font-mono shadow-lg',
+                bannerConfig.container
+              )}
+            >
+              <BannerIcon className={cn('w-3.5 h-3.5 shrink-0', bannerConfig.iconColor)} />
+              <span>{resumeBanner.message}</span>
+              <button
+                type="button"
+                onClick={clearResumeBanner}
+                aria-label="Dismiss resume feedback"
+                className="ml-1 opacity-70 hover:opacity-100 transition-opacity"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {state.activeTab === 'incidents' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5 shell-card">

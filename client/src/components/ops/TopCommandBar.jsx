@@ -1,4 +1,4 @@
-import { Activity, QrCode, Users, Inbox, Layers, AlertTriangle, BookOpen, Clock } from 'lucide-react';
+import { Activity, QrCode, Users, Inbox, Layers, AlertTriangle, BookOpen, Clock, Wifi, WifiOff } from 'lucide-react';
 import { useStateSync } from '../../context/StateSyncContext.jsx';
 import { cn } from '../../lib/cn.js';
 import { StatusPulse } from '../ui/StatusPulse.jsx';
@@ -21,7 +21,9 @@ export function TopCommandBar({ onOpenHandoff }) {
     syncStatus,
     connectedDevices,
     pendingOutboxCount,
+    simulatedOffline,
     updateState,
+    toggleSimulatedOffline,
   } = useStateSync();
 
   const shortSession = sessionId
@@ -108,6 +110,30 @@ export function TopCommandBar({ onOpenHandoff }) {
               {pendingOutboxCount}
             </span>
           )}
+
+          <button
+            type="button"
+            onClick={toggleSimulatedOffline}
+            title={simulatedOffline ? 'Reconnect Socket.io & flush outbox' : 'Simulate offline mode to test IndexedDB outbox'}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors',
+              simulatedOffline
+                ? 'border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300'
+                : 'border-slate-700 bg-slate-900/90 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-300'
+            )}
+          >
+            {simulatedOffline ? (
+              <>
+                <Wifi className="w-3.5 h-3.5" />
+                <span>Reconnect</span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-3.5 h-3.5" />
+                <span>Simulate Offline</span>
+              </>
+            )}
+          </button>
 
           <button
             type="button"

@@ -43,22 +43,31 @@ export function StateSyncProvider({ children }) {
   const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [handoffEvent, setHandoffEvent] = useState(null);
+  const [simulatedOffline, setSimulatedOffline] = useState(false);
+  const [resumeBanner, setResumeBanner] = useState(null);
 
   const stateRef = useRef(state);
   const incidentsRef = useRef(incidents);
   const versionRef = useRef(version);
   const sessionIdRef = useRef(sessionId);
   const deviceIdRef = useRef(deviceId);
+  const simulatedOfflineRef = useRef(simulatedOffline);
 
   stateRef.current = state;
   incidentsRef.current = incidents;
   versionRef.current = version;
   sessionIdRef.current = sessionId;
   deviceIdRef.current = deviceId;
+  simulatedOfflineRef.current = simulatedOffline;
 
   const flushOutbox = useCallback(async (targetSessionId) => {
     const sid = targetSessionId || sessionIdRef.current;
-    if (!sid || !socket.connected || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    if (
+      !sid ||
+      simulatedOfflineRef.current ||
+      !socket.connected ||
+      (typeof navigator !== 'undefined' && !navigator.onLine)
+    ) {
       return;
     }
 
@@ -83,6 +92,11 @@ export function StateSyncProvider({ children }) {
 
     if (flushedIds.length > 0) {
       await clearOutboxMutations(flushedIds);
+      setResumeBanner({
+        source: 'outbox-flushed',
+        message: `Synced ${flushedIds.length} queued offline change${flushedIds.length === 1 ? '' : 's'}`,
+        timestamp: Date.now(),
+      });
     }
 
     const remaining = await getOutboxMutations(sid);
@@ -115,6 +129,11 @@ export function StateSyncProvider({ children }) {
         setState(snapshot.state || DEFAULT_STATE);
         setIncidents(snapshot.incidents || []);
         setVersion(snapshot.version || 1);
+        setResumeBanner({
+          source: 'indexeddb',
+          message: `Resumed v${snapshot.version || 1} from local IndexedDB snapshot`,
+          timestamp: Date.now(),
+        });
       }
 
       const queued = await getOutboxMutations(sid);
@@ -171,6 +190,11 @@ export function StateSyncProvider({ children }) {
         const nextVersion = payload.version ?? versionRef.current + 1;
         setState(nextState);
         setVersion(nextVersion);
+        setResumeBanner({
+          source: 'peer',
+          message: `Synced v${nextVersion} update from peer device`,
+          timestamp: Date.now(),
+        });
         await saveSnapshot({
           sessionId: activeSid,
           state: nextState,
@@ -220,12 +244,12 @@ export function StateSyncProvider({ children }) {
       };
 
       const handleOnline = () => {
-        if (!mounted) return;
+        if (!mounted || simulatedOfflineRef.current) return;
         setSyncStatus('syncing');
         if (!socket.connected) {
           socket.connect();
         } else {
-          flushOutbox(sid);
+          flushOutbox(sessionIdRef.current || sid);
         }
       };
 
@@ -298,7 +322,7 @@ export function StateSyncProvider({ children }) {
       updatedAt,
     };
 
-    if (navigator.onLine && socket.connected) {
+    if (!simulatedOfflineRef.current && navigator.onLine && socket.connected) {
       socket.emit('state:update', payload);
       setSyncStatus('synced');
     } else {
@@ -337,7 +361,7 @@ export function StateSyncProvider({ children }) {
       incident,
     };
 
-    if (navigator.onLine && socket.connected) {
+    if (!simulatedOfflineRef.current && navigator.onLine && socket.connected) {
       socket.emit('incident:update', payload);
       setSyncStatus('synced');
     } else {
@@ -382,7 +406,7 @@ export function StateSyncProvider({ children }) {
       const queued = await getOutboxMutations(targetSid);
       setPendingOutboxCount(queued.length);
 
-      if (navigator.onLine && socket.connected) {
+      if (!simulatedOfflineRef.current && navigator.onLine && socket.connected) {
         setSyncStatus('syncing');
         socket.emit('session:join', {
           sessionId: targetSid,
@@ -413,6 +437,33 @@ export function StateSyncProvider({ children }) {
     setHandoffEvent(null);
   }, []);
 
+  const clearResumeBanner = useCallback(() => {
+    setResumeBanner(null);
+  }, []);
+
+  const toggleSimulatedOffline = useCallback(async () => {
+    const nextOffline = !simulatedOfflineRef.current;
+    simulatedOfflineRef.current = nextOffline;
+    setSimulatedOffline(nextOffline);
+
+    if (nextOffline) {
+      setSyncStatus('offline');
+      socket.disconnect();
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      setSyncStatus('syncing');
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        await flushOutbox(sessionIdRef.current);
+      }
+    } else {
+      setSyncStatus('offline');
+    }
+  }, [flushOutbox]);
+
   const value = {
     sessionId,
     deviceId,
@@ -424,12 +475,16 @@ export function StateSyncProvider({ children }) {
     pendingOutboxCount,
     hydrated,
     handoffEvent,
+    simulatedOffline,
+    resumeBanner,
     updateState,
     updateIncident,
     flushOutbox,
     switchSession,
     triggerHandoff,
     clearHandoffEvent,
+    clearResumeBanner,
+    toggleSimulatedOffline,
   };
 
   return <StateSyncContext.Provider value={value}>{children}</StateSyncContext.Provider>;
