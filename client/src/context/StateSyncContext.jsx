@@ -42,6 +42,7 @@ export function StateSyncProvider({ children }) {
   const [connectedDevices, setConnectedDevices] = useState([]);
   const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [hydrated, setHydrated] = useState(false);
+  const [handoffEvent, setHandoffEvent] = useState(null);
 
   const stateRef = useRef(state);
   const incidentsRef = useRef(incidents);
@@ -125,31 +126,35 @@ export function StateSyncProvider({ children }) {
       // 2. Connect Socket.io and wire realtime listeners
       const handleConnect = async () => {
         if (!mounted) return;
+        const activeSid = sessionIdRef.current || sid;
         setSyncStatus('syncing');
         socket.emit('session:join', {
-          sessionId: sid,
+          sessionId: activeSid,
           deviceId: devId,
           deviceLabel: navigator.userAgent.includes('Mobile') ? 'Mobile Client' : 'Desktop Browser',
         });
-        await flushOutbox(sid);
+        await flushOutbox(activeSid);
       };
 
       const handleHydrated = async (payload) => {
         if (!mounted || !payload?.session) return;
+        const activeSid = sessionIdRef.current || sid;
+        if (payload.session.sessionId && payload.session.sessionId !== activeSid) return;
         const serverSession = payload.session;
         const serverIncidents = payload.incidents || [];
         const serverVersion = serverSession.version || 1;
         const localVersion = versionRef.current;
+        const localSnapshot = await getSnapshot(activeSid);
 
-        const outbox = await getOutboxMutations(sid);
+        const outbox = await getOutboxMutations(activeSid);
         // Reconcile with server if no local snapshot existed or server has newer/equal version without pending outbox
-        if (!snapshot || (serverVersion >= localVersion && outbox.length === 0)) {
+        if (!localSnapshot || (serverVersion >= localVersion && outbox.length === 0)) {
           const nextState = { ...DEFAULT_STATE, ...(serverSession.state || {}) };
           setState(nextState);
           setIncidents(serverIncidents);
           setVersion(serverVersion);
           await saveSnapshot({
-            sessionId: sid,
+            sessionId: activeSid,
             state: nextState,
             incidents: serverIncidents,
             version: serverVersion,
@@ -160,13 +165,14 @@ export function StateSyncProvider({ children }) {
       };
 
       const handleStatePatched = async (payload) => {
-        if (!mounted || payload?.sessionId !== sid) return;
+        const activeSid = sessionIdRef.current || sid;
+        if (!mounted || payload?.sessionId !== activeSid) return;
         const nextState = payload.state || { ...stateRef.current, ...(payload.patch || {}) };
         const nextVersion = payload.version ?? versionRef.current + 1;
         setState(nextState);
         setVersion(nextVersion);
         await saveSnapshot({
-          sessionId: sid,
+          sessionId: activeSid,
           state: nextState,
           incidents: incidentsRef.current,
           version: nextVersion,
@@ -175,7 +181,8 @@ export function StateSyncProvider({ children }) {
       };
 
       const handleIncidentSynced = async (payload) => {
-        if (!mounted || payload?.sessionId !== sid || !payload?.incident) return;
+        const activeSid = sessionIdRef.current || sid;
+        if (!mounted || payload?.sessionId !== activeSid || !payload?.incident) return;
         const incoming = payload.incident;
         const exists = incidentsRef.current.some((inc) => inc._id === incoming._id);
         const nextIncidents = exists
@@ -184,7 +191,7 @@ export function StateSyncProvider({ children }) {
 
         setIncidents(nextIncidents);
         await saveSnapshot({
-          sessionId: sid,
+          sessionId: activeSid,
           state: stateRef.current,
           incidents: nextIncidents,
           version: versionRef.current,
@@ -193,8 +200,18 @@ export function StateSyncProvider({ children }) {
       };
 
       const handlePresence = (payload) => {
-        if (!mounted || payload?.sessionId !== sid) return;
+        const activeSid = sessionIdRef.current || sid;
+        if (!mounted || payload?.sessionId !== activeSid) return;
         setConnectedDevices(payload.devices || []);
+      };
+
+      const handleHandoffReady = (payload) => {
+        const activeSid = sessionIdRef.current || sid;
+        if (!mounted || payload?.sessionId !== activeSid) return;
+        setHandoffEvent({
+          ...payload,
+          receivedAt: Date.now(),
+        });
       };
 
       const handleDisconnect = () => {
@@ -222,6 +239,7 @@ export function StateSyncProvider({ children }) {
       socket.on('state:patched', handleStatePatched);
       socket.on('incident:synced', handleIncidentSynced);
       socket.on('session:presence', handlePresence);
+      socket.on('session:handoff_ready', handleHandoffReady);
       socket.on('disconnect', handleDisconnect);
       window.addEventListener('online', handleOnline);
       window.addEventListener('offline', handleOffline);
@@ -238,6 +256,7 @@ export function StateSyncProvider({ children }) {
         socket.off('state:patched', handleStatePatched);
         socket.off('incident:synced', handleIncidentSynced);
         socket.off('session:presence', handlePresence);
+        socket.off('session:handoff_ready', handleHandoffReady);
         socket.off('disconnect', handleDisconnect);
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
@@ -333,6 +352,67 @@ export function StateSyncProvider({ children }) {
     }
   }, []);
 
+  const switchSession = useCallback(
+    async (nextSessionId) => {
+      const targetSid = (nextSessionId && nextSessionId.trim()) || generateSessionId();
+      await setActiveSessionId(targetSid);
+
+      // Keep URL query param synchronized for shareable/QR resume links
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.set('session', targetSid);
+        window.history.replaceState({}, '', url.toString());
+      }
+
+      sessionIdRef.current = targetSid;
+      setSessionId(targetSid);
+      setConnectedDevices([]);
+
+      const snapshot = await getSnapshot(targetSid);
+      if (snapshot) {
+        setState(snapshot.state || DEFAULT_STATE);
+        setIncidents(snapshot.incidents || []);
+        setVersion(snapshot.version || 1);
+      } else {
+        setState(DEFAULT_STATE);
+        setIncidents([]);
+        setVersion(1);
+      }
+
+      const queued = await getOutboxMutations(targetSid);
+      setPendingOutboxCount(queued.length);
+
+      if (navigator.onLine && socket.connected) {
+        setSyncStatus('syncing');
+        socket.emit('session:join', {
+          sessionId: targetSid,
+          deviceId: deviceIdRef.current,
+          deviceLabel: navigator.userAgent.includes('Mobile') ? 'Mobile Client' : 'Desktop Browser',
+        });
+        await flushOutbox(targetSid);
+      } else {
+        setSyncStatus('offline');
+      }
+
+      return targetSid;
+    },
+    [flushOutbox]
+  );
+
+  const triggerHandoff = useCallback((targetUrl) => {
+    const sid = sessionIdRef.current;
+    if (!sid || !socket.connected) return false;
+    socket.emit('session:handoff', {
+      sessionId: sid,
+      targetUrl: targetUrl || `${window.location.origin}/?session=${sid}`,
+    });
+    return true;
+  }, []);
+
+  const clearHandoffEvent = useCallback(() => {
+    setHandoffEvent(null);
+  }, []);
+
   const value = {
     sessionId,
     deviceId,
@@ -343,9 +423,13 @@ export function StateSyncProvider({ children }) {
     connectedDevices,
     pendingOutboxCount,
     hydrated,
+    handoffEvent,
     updateState,
     updateIncident,
     flushOutbox,
+    switchSession,
+    triggerHandoff,
+    clearHandoffEvent,
   };
 
   return <StateSyncContext.Provider value={value}>{children}</StateSyncContext.Provider>;
