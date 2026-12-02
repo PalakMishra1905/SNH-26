@@ -2,7 +2,7 @@
 
 **Track:** SpectoV National Hackathon (`01SNH-WD-01: StateSync Web — Websites That Resume Themselves`)
 
-OpsResume is a resilient, self-resuming DevOps incident & operations workspace built on the MERN stack. It preserves live operational state—active tabs, filters, scroll position, incident runbooks, and mid-sentence scratchpad notes—across browser refreshes, offline periods, and cross-device handoffs using IndexedDB (`idb`), Socket.io, and MongoDB.
+**OpsResume** is a resilient, self-resuming DevOps incident & operations workspace built on the MERN stack. It preserves live operational state—active tabs, incident filters, Lenis smooth scroll position, runbook step progress, and mid-sentence scratchpad notes—across browser refreshes, offline outages, and cross-device handoffs.
 
 ---
 
@@ -10,90 +10,123 @@ OpsResume is a resilient, self-resuming DevOps incident & operations workspace b
 
 - **Frontend:** React 18, Vite, Tailwind CSS (Dark DevOps Palette: `slate-950`, `emerald`, `amber`, `rose`, `cyan`)
 - **Backend:** Node.js, Express, Socket.io, Mongoose (ESM, strictly JavaScript)
-- **Database:** MongoDB (with automatic in-memory fallback when MongoDB is unavailable)
-- **Offline Persistence:** IndexedDB via `idb` (local-first snapshots + offline mutation outbox)
+- **Database:** MongoDB / MongoDB Atlas (with automatic in-memory fallback when `MONGO_URI` is unset or unreachable)
+- **Offline Persistence & PWA:** IndexedDB via `idb`, custom App-Shell Service Worker (`/sw.js`), Web App Manifest (`/manifest.webmanifest`)
 - **Motion & UI:** GSAP, Lenis smooth scroll, Lucide React, React Bits-style components (`SpotlightCard`, `StatusPulse`, `DecryptText`), `qrcode.react`
 
 ---
 
-## Key Features (Phases 1–3)
-
-- **Instant Local-First Hydration:** Hydrates UI state and incidents immediately from IndexedDB on load, then reconciles with MongoDB via Socket.io (`session:hydrated`).
-- **Offline Outbox & Auto-Flush:** Edits made while offline (tab switches, filter changes, runbook step toggles, scratchpad notes, new incidents) are queued in IndexedDB and automatically flushed on reconnect.
-- **Lenis Smooth Scroll Resume:** Persists `scrollY` (debounced at 250ms) and smoothly restores exact scroll position after refresh or device handoff.
-- **OpsResume Command Center:**
-  - `TopCommandBar`: Sticky glassmorphic header with live `StatusPulse`, version badge, peer count, outbox badge, persistent tab switcher, and Handoff QR trigger.
-  - `IncidentBoard`: Persistent severity/status/search filters, `SpotlightCard` incident queue, and inline `+ New Incident` creation.
-  - `RunbookPanel`: Interactive runbook checklist, status/severity selectors, and live-synced Workspace Scratchpad (`draftNote`).
-  - `TimelineView`: Chronological operational log and StateSync checkpoint metadata (`version`, `sessionId`, `deviceId`).
-- **Cross-Device QR Handoff & Live Presence:**
-  - `HandoffModal`: Scannable QR code (`/?session=<sessionId>`), copyable resume URL, `Broadcast Handoff Ping` (`session:handoff` → GSAP-animated `session:handoff_ready` toast), live connected devices list, and session switcher.
-
----
-
-## Architecture Overview
+## Directory Structure
 
 ```text
 OpsResume/
-├── client/                              # React + Vite + Tailwind CSS frontend
+├── client/                              # React + Vite + Tailwind CSS PWA frontend
+│   ├── public/
+│   │   ├── favicon.svg                  # DevOps pulse SVG favicon
+│   │   ├── manifest.webmanifest         # Standalone PWA manifest
+│   │   └── sw.js                        # Offline app-shell & asset caching Service Worker
 │   ├── src/
-│   │   ├── App.jsx
-│   │   ├── context/StateSyncContext.jsx # Local-first IDB + Socket.io StateSync engine
+│   │   ├── App.jsx                      # Command Center shell, GSAP transitions, toast & resume banners
+│   │   ├── main.jsx                     # React root + /sw.js registration
+│   │   ├── context/StateSyncContext.jsx # 3-tier StateSync engine (IDB, outbox, Socket.io, offline sim)
 │   │   ├── hooks/useScrollResume.js     # Lenis smooth scroll + debounced scrollY resume
 │   │   ├── lib/
 │   │   │   ├── cn.js
-│   │   │   ├── idbStore.js              # IndexedDB snapshots, outbox, device/session IDs
+│   │   │   ├── idbStore.js              # IndexedDB snapshots, outbox queue, device/session IDs
 │   │   │   └── socket.js                # Socket.io client
 │   │   └── components/
 │   │       ├── ui/                      # SpotlightCard, StatusPulse, DecryptText
 │   │       ├── ops/                     # TopCommandBar, IncidentBoard, RunbookPanel, TimelineView
-│   │       └── handoff/                 # HandoffModal (QR, presence, session switcher)
-│   └── vite.config.js                   # Proxies /api and /socket.io to server
+│   │       └── handoff/                 # HandoffModal (QR, live presence, session switcher, Reset Demo)
+│   ├── .env.example                     # VITE_SERVER_URL template
+│   ├── vercel.json                      # SPA rewrite rules for /?session=<id> deep links
+│   └── vite.config.js                   # Dev proxy for /api and /socket.io
 ├── server/                              # Express + Socket.io + Mongoose backend (ESM)
-│   ├── server.js                        # HTTP server, /api/health, Socket.io gateway
+│   ├── server.js                        # HTTP server, multi-origin CORS, trust proxy, /api/health
 │   ├── models/                          # Session & Incident Mongoose schemas
-│   ├── routes/                          # /api/sessions & /api/incidents
+│   ├── routes/                          # /api/sessions (incl. /reset) & /api/incidents
 │   ├── sockets/stateSync.js             # Realtime rooms, presence, handoff & state deltas
-│   └── lib/fallbackStore.js             # In-memory fallback + seed incidents
+│   ├── lib/fallbackStore.js             # In-memory fallback + 3 seeded DevOps incidents
+│   ├── scripts/smokeTest.js             # Automated REST + 2-client Socket.io smoke test suite
+│   └── .env.example
+├── render.yaml                          # Render Web Service blueprint for opsresume-server
 └── README.md
 ```
 
 ---
 
-## Getting Started
+## StateSync Architecture (3-Tier Sync Loop)
+
+1. **Instant Local-First Resume via IndexedDB (`idb`) + Service Worker Offline Shell**
+   - On load, `StateSyncContext` immediately hydrates `state`, `incidents`, and `version` from IndexedDB (`opsresume-db`), and `useScrollResume` smoothly restores `window.scrollTo` to `state.scrollY` via Lenis.
+   - `/sw.js` pre-caches `/`, `/index.html`, and `/manifest.webmanifest` and serves stale-while-revalidate `/assets/`, allowing the app to boot and resume even on a hard refresh while completely offline.
+
+2. **Offline Outbox Queueing + Automatic Reconnect Flush**
+   - Every mutation (`updateState`, `updateIncident`) writes to the local IndexedDB snapshot immediately.
+   - When offline (real network loss or **Simulate Offline** mode), mutations are appended to the IndexedDB `outbox` store and `pendingOutboxCount` updates in `TopCommandBar`.
+   - Upon reconnection, `flushOutbox()` replays queued `state:update` and `incident:update` deltas in order, clears the outbox, and displays a GSAP `resumeBanner`.
+
+3. **Realtime Socket.io Room Sync + MongoDB Durable Checkpoints**
+   - Connected clients join `session:<sessionId>` rooms, broadcasting `session:presence`, `state:patched`, `incident:synced`, and `session:handoff_ready` events in real time.
+   - The server persists versioned session state and incidents to MongoDB (or `memoryStore` fallback if MongoDB is unavailable).
+
+---
+
+## Judge Demo Walkthrough
+
+### 1. Mid-Edit Refresh Resume & Scroll Restoration
+1. Open `http://localhost:5173`. Select an incident in **IncidentBoard**, toggle a runbook step, switch filters or scroll down, and type a sentence in **Incident Notes & Workspace Scratchpad**.
+2. Refresh the browser (`Ctrl+R` / `F5`).
+3. **Result:** OpsResume hydrates instantaneously from IndexedDB—restoring your active tab, filters, runbook progress, scroll position, and exact mid-sentence scratchpad text, accompanied by the `"Resumed v… from local IndexedDB snapshot"` banner.
+
+### 2. "Simulate Offline" Chaos Test & Outbox Flush
+1. Click **Simulate Offline** in `TopCommandBar` (or toggle Network → Offline in DevTools). `StatusPulse` turns rose (`offline`).
+2. Toggle additional runbook steps, change incident severity, or keep typing in the scratchpad. Watch the amber **Outbox** badge increment.
+3. Refresh the page if desired—your offline edits remain intact—then click **Reconnect**.
+4. **Result:** Socket.io reconnects, `flushOutbox()` syncs all queued mutations to the server, the outbox counter clears to `0`, and `"Synced N queued offline changes"` appears.
+
+### 3. Live QR Code Cross-Device Handoff
+1. Click **Handoff QR** in `TopCommandBar` to open `HandoffModal`.
+2. Scan the QR code on a mobile device or copy/open the Resume URL (`/?session=<sessionId>`) in a second browser window.
+3. Click **Broadcast Handoff Ping** to trigger the live GSAP-animated **Cross-Device Handoff Ready** toast across all connected peers in the room.
+4. Between demos, click **Reset Demo** inside `HandoffModal` to reset session state and re-seed the 3 DevOps incidents in one click.
+
+---
+
+## Local Development & Testing
 
 ### Prerequisites
 - Node.js `v20+`
-- MongoDB (local or Atlas URI; optional—server falls back to in-memory storage if `MONGODB_URI` is not reachable)
+- MongoDB (optional—falls back to in-memory storage if `MONGO_URI` is not set)
 
-### 1. Server Setup
+### 1. Server
 ```bash
 cd server
 cp .env.example .env
 npm install
-npm run dev
+npm test        # Runs automated 8-check REST + 2-client Socket.io smoke suite
+npm run dev     # Starts server on http://localhost:5000
 ```
-Health check: `GET http://localhost:5000/api/health`
 
-### 2. Client Setup
+### 2. Client
 ```bash
 cd client
+cp .env.example .env
 npm install
-npm run dev
+npm run dev     # Starts Vite dev server on http://localhost:5173
+npm run build   # Production build verification
 ```
-App runs at: `http://localhost:5173`
 
 ---
 
-## Demo Walkthrough (Offline Edit → Refresh Resume → QR Handoff)
+## Deployment Guide
 
-1. **Triage & Edit Online:** Select an incident in `IncidentBoard`, toggle a runbook step, apply a severity filter, and type a sentence in **Incident Notes & Workspace Scratchpad**.
-2. **Simulate Offline & Mutate:** Open DevTools → Network → **Offline**. Notice `StatusPulse` switches to `offline` (rose). Toggle another runbook step, switch tabs, or continue typing mid-sentence. The outbox counter increments as mutations queue in IndexedDB.
-3. **Refresh Resume:** Reload the browser tab while still offline (or after re-enabling network). OpsResume hydrates instantaneously from IndexedDB—restoring your active tab, filters, scroll position, runbook progress, and exact scratchpad text—and automatically flushes queued outbox mutations once online.
-4. **Cross-Device QR Handoff:** Click **Handoff QR** in `TopCommandBar`, scan the QR code on a second device (or open the Resume URL in another browser/incognito window), and click **Broadcast Handoff Ping** to trigger the live GSAP notification across connected peers.
+- **Database (MongoDB Atlas):** Create a free M0 cluster, copy the connection string, and use it as `MONGO_URI`.
+- **Backend (Render):** Deploy using the root `render.yaml` blueprint (`rootDir: server`, `buildCommand: npm install`, `startCommand: npm start`, `healthCheckPath: /api/health`). Set `MONGO_URI` and `CLIENT_URL` (comma-separated, e.g. `http://localhost:5173,https://your-app.vercel.app`).
+- **Frontend (Vercel):** Import `client/` as the root directory, set `VITE_SERVER_URL` to your deployed Render URL, and deploy. `client/vercel.json` handles SPA rewrites for `/?session=<id>` handoff links.
 
 ---
 
 ## AI Tool Disclosure
 
-This project is developed with assistance from **Google Antigravity IDE** for scaffolding, code generation, and verification workflows.
+This project was developed with assistance from **Google Antigravity IDE** for architecture planning, code generation, and automated verification workflows.
