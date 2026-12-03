@@ -2,13 +2,13 @@ import { useRef, useState } from 'react';
 import { cn } from '../../lib/cn.js';
 
 /**
- * Dark slate card with a smooth mouse-tracking radial cyan/emerald spotlight on hover.
+ * Glassmorphic dark slate card with mouse-tracking radial cyan/emerald spotlight and border sheen.
  */
 export function SpotlightCard({
   children,
   className,
-  spotlightColor = 'rgba(34, 211, 238, 0.14)',
-  secondaryColor = 'rgba(16, 185, 129, 0.08)',
+  spotlightColor = 'rgba(34, 211, 238, 0.16)',
+  secondaryColor = 'rgba(16, 185, 129, 0.09)',
   ...props
 }) {
   const cardRef = useRef(null);
@@ -31,7 +31,7 @@ export function SpotlightCard({
       onMouseEnter={() => setOpacity(1)}
       onMouseLeave={() => setOpacity(0)}
       className={cn(
-        'relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70 transition-colors duration-300',
+        'relative overflow-hidden rounded-2xl border border-slate-800/90 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 transition-all duration-300 hover:border-slate-700/90',
         className
       )}
       {...props}
@@ -41,7 +41,7 @@ export function SpotlightCard({
         className="pointer-events-none absolute -inset-px transition-opacity duration-300"
         style={{
           opacity,
-          background: `radial-gradient(480px circle at ${position.x}px ${position.y}px, ${spotlightColor}, ${secondaryColor} 45%, transparent 75%)`,
+          background: `radial-gradient(520px circle at ${position.x}px ${position.y}px, ${spotlightColor}, ${secondaryColor} 45%, transparent 75%)`,
         }}
       />
       <div className="relative z-10">{children}</div>

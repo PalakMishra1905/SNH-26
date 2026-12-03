@@ -4,6 +4,7 @@ import { useStateSync } from '../../context/StateSyncContext.jsx';
 import { cn } from '../../lib/cn.js';
 import { SpotlightCard } from '../ui/SpotlightCard.jsx';
 import { StatusPulse } from '../ui/StatusPulse.jsx';
+import { ShinyButton } from '../ui/ShinyButton.jsx';
 
 const SEVERITIES = ['all', 'critical', 'warning', 'healthy'];
 const STATUSES = ['all', 'open', 'investigating', 'mitigated', 'resolved'];
@@ -138,14 +139,13 @@ export function IncidentBoard() {
           </p>
         </div>
 
-        <button
-          type="button"
+        <ShinyButton
           onClick={() => setShowForm((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-mono transition-colors"
+          variant={showForm ? 'rose' : 'cyan'}
         >
           {showForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           <span>{showForm ? 'Cancel' : '+ New Incident'}</span>
-        </button>
+        </ShinyButton>
       </div>
 
       {/* Inline Create Form */}
@@ -279,9 +279,9 @@ export function IncidentBoard() {
                   }
                 }}
                 className={cn(
-                  'p-4 cursor-pointer transition-all',
+                  'p-4 cursor-pointer transition-all hover:-translate-y-0.5',
                   selected
-                    ? 'border-cyan-500/70 bg-slate-900/95 ring-1 ring-cyan-500/30'
+                    ? 'border-cyan-500/70 bg-slate-900/90 ring-1 ring-cyan-500/30 shadow-cyan-500/10'
                     : 'hover:border-slate-700'
                 )}
               >

@@ -3,6 +3,9 @@ import { useStateSync } from '../../context/StateSyncContext.jsx';
 import { cn } from '../../lib/cn.js';
 import { StatusPulse } from '../ui/StatusPulse.jsx';
 import { DecryptText } from '../ui/DecryptText.jsx';
+import { AuroraText } from '../ui/AuroraText.jsx';
+import { ShinyButton } from '../ui/ShinyButton.jsx';
+import { AnimatedCounter } from '../ui/AnimatedCounter.jsx';
 
 const TABS = [
   { id: 'incidents', label: 'Incidents', icon: AlertTriangle },
@@ -42,14 +45,14 @@ export function TopCommandBar({ onOpenHandoff }) {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-bold tracking-tight text-white">
-                <DecryptText text="OpsResume" />
+              <h1 className="text-lg font-bold tracking-tight">
+                <AuroraText>OpsResume</AuroraText>
               </h1>
               <span
                 title={sessionId || ''}
                 className="px-2 py-0.5 rounded-md border border-slate-800 bg-slate-900/90 font-mono text-[11px] text-cyan-300"
               >
-                {shortSession}
+                <DecryptText text={shortSession} />
               </span>
             </div>
             <p className="text-[11px] font-mono text-slate-400 hidden sm:block">
@@ -90,7 +93,7 @@ export function TopCommandBar({ onOpenHandoff }) {
 
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-800 bg-slate-900/80 font-mono text-xs text-slate-300">
             <Layers className="w-3 h-3 text-cyan-400" />
-            v{version}
+            <AnimatedCounter value={version} prefix="v" />
           </span>
 
           <span
@@ -98,7 +101,7 @@ export function TopCommandBar({ onOpenHandoff }) {
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-800 bg-slate-900/80 font-mono text-xs text-slate-300"
           >
             <Users className="w-3 h-3 text-emerald-400" />
-            {connectedDevices.length}
+            <AnimatedCounter value={connectedDevices.length} />
           </span>
 
           {pendingOutboxCount > 0 && (
@@ -107,20 +110,18 @@ export function TopCommandBar({ onOpenHandoff }) {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 font-mono text-xs text-amber-300"
             >
               <Inbox className="w-3 h-3" />
-              {pendingOutboxCount}
+              <AnimatedCounter value={pendingOutboxCount} />
             </span>
           )}
 
-          <button
-            type="button"
+          <ShinyButton
             onClick={toggleSimulatedOffline}
-            title={simulatedOffline ? 'Reconnect Socket.io & flush outbox' : 'Simulate offline mode to test IndexedDB outbox'}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors',
+            variant={simulatedOffline ? 'rose' : 'cyan'}
+            title={
               simulatedOffline
-                ? 'border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300'
-                : 'border-slate-700 bg-slate-900/90 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-300'
-            )}
+                ? 'Reconnect Socket.io & flush outbox'
+                : 'Simulate offline mode to test IndexedDB outbox'
+            }
           >
             {simulatedOffline ? (
               <>
@@ -133,16 +134,12 @@ export function TopCommandBar({ onOpenHandoff }) {
                 <span>Simulate Offline</span>
               </>
             )}
-          </button>
+          </ShinyButton>
 
-          <button
-            type="button"
-            onClick={onOpenHandoff}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-mono transition-colors"
-          >
+          <ShinyButton onClick={onOpenHandoff} variant="emerald">
             <QrCode className="w-3.5 h-3.5" />
             <span>Handoff QR</span>
-          </button>
+          </ShinyButton>
         </div>
       </div>
     </header>
