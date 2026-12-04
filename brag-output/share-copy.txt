@@ -1,0 +1,1 @@
+OpsResume is a self-resuming DevOps incident command center that survives offline outages, hard browser refreshes, and desktop-to-mobile QR handoffs without losing a single keystroke. Built with React, IndexedDB, Socket.io, and MongoDB for SpectoV StateSync Web.

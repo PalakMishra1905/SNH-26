@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>OpsResume Launch Video</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #020617;
+      color: #f1f5f9;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Ambient Vanta-style radial network backdrop */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(6, 182, 212, 0.16), transparent 42%),
+        radial-gradient(circle at 82% 72%, rgba(16, 185, 129, 0.12), transparent 46%),
+        #020617;
+    }
+    #mesh-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      opacity: 0.55;
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: linear-gradient(180deg, rgba(2,6,23,0.25) 0%, rgba(2,6,23,0.55) 55%, rgba(2,6,23,0.9) 100%);
+    }
+
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 1920px;
+      height: 1080px;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+    .scene.active {
+      display: flex;
+    }
+
+    .aurora-text {
+      background: linear-gradient(90deg, #67e8f9, #6ee7b7, #38bdf8, #67e8f9);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(30, 41, 59, 0.95);
+      border-radius: 20px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .dot-wrap {
+      position: relative;
+      width: 10px;
+      height: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dot-ping {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      opacity: 0.45;
+    }
+    .dot-core {
+      position: relative;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+    }
+
+    /* Scene 1: Hook */
+    #scene-hook {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 80px;
+    }
+    .hook-kicker {
+      font-size: 22px;
+      color: #94a3b8;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+    .hook-headline {
+      font-size: 86px;
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      max-width: 1380px;
+    }
+    .hook-sub {
+      margin-top: 28px;
+      font-size: 44px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    /* Scene 2-4: OpsResume Workspace */
+    #scene-app {
+      flex-direction: column;
+      padding: 0;
+    }
+    .topbar {
+      height: 86px;
+      background: rgba(2, 6, 23, 0.85);
+      border-bottom: 1px solid #1e293b;
+      padding: 0 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.8);
+    }
+    .tab-btn {
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+    .tab-btn.active {
+      background: rgba(6, 182, 212, 0.16);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.45);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid;
+    }
+    .btn-cyan {
+      border-color: rgba(6, 182, 212, 0.45);
+      background: rgba(6, 182, 212, 0.14);
+      color: #a5f3fc;
+    }
+    .btn-rose {
+      border-color: rgba(244, 63, 94, 0.5);
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+    }
+    .btn-emerald {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.16);
+      color: #a7f3d0;
+    }
+
+    .main-wrap {
+      flex: 1;
+      padding: 28px 56px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      position: relative;
+    }
+
+    .resume-pill-row {
+      height: 38px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .resume-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      border-radius: 9999px;
+      font-size: 14px;
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      background: rgba(6, 182, 212, 0.12);
+      color: #a5f3fc;
+      opacity: 0;
+    }
+    .resume-pill.emerald {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.14);
+      color: #a7f3d0;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+    .kpi-card {
+      padding: 20px 24px;
+    }
+    .kpi-label {
+      font-size: 14px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .kpi-value {
+      font-size: 36px;
+      font-weight: 800;
+      margin-top: 8px;
+      color: #ffffff;
+    }
+    .kpi-sub {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    .workspace-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 24px;
+      min-height: 0;
+    }
+    .panel {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .inc-card {
+      padding: 18px 20px;
+      border-radius: 16px;
+      border: 1px solid #1e293b;
+      background: rgba(2, 6, 23, 0.65);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .inc-card.selected {
+      border-color: rgba(6, 182, 212, 0.75);
+      background: rgba(15, 23, 42, 0.95);
+      box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.3), 0 14px 36px rgba(6, 182, 212, 0.12);
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid #1e293b;
+      background: rgba(2, 6, 23, 0.7);
+      font-size: 15px;
+      color: #cbd5e1;
+    }
+    .step-item.done {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.1);
+      color: #a7f3d0;
+    }
+
+    .scratchpad {
+      width: 100%;
+      flex: 1;
+      border-radius: 14px;
+      border: 1px solid #1e293b;
+      background: rgba(2, 6, 23, 0.88);
+      padding: 16px 18px;
+      font-size: 16px;
+      line-height: 1.6;
+      color: #f1f5f9;
+    }
+    .caret {
+      display: inline-block;
+      width: 2px;
+      height: 18px;
+      background: #22d3ee;
+      vertical-align: middle;
+      margin-left: 2px;
+    }
+
+    /* Browser reload sweep overlay */
+    .reload-sweep {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 23, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    /* Handoff QR Modal */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-box {
+      width: 780px;
+      padding: 32px;
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 24px;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      top: 104px;
+      right: 56px;
+      z-index: 50;
+      padding: 16px 20px;
+      border-radius: 16px;
+      border: 1px solid rgba(6, 182, 212, 0.5);
+      background: rgba(15, 23, 42, 0.96);
+      box-shadow: 0 20px 50px rgba(6, 182, 212, 0.18);
+      display: none;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Simulated Cursor */
+    .cursor {
+      position: fixed;
+      z-index: 60;
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+      display: none;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.6));
+    }
+    .click-ring {
+      position: fixed;
+      z-index: 59;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      border: 2px solid #22d3ee;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Scene 5: Outro */
+    #scene-outro {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh"></div>
+  <canvas id="mesh-canvas" width="1920" height="1080"></canvas>
+  <div class="vignette"></div>
+
+  <div class="stage">
+    <!-- SCENE 1: HOOK (0.0s - 3.0s) -->
+    <section id="scene-hook" class="scene active">
+      <div class="hook-kicker mono" id="hook-kicker">01SNH-WD-01 · STATESYNC WEB</div>
+      <div class="hook-headline" id="hook-headline">
+        Mid-outage. Tab refreshes.<br/>Everything's gone.
+      </div>
+      <div class="hook-sub aurora-text" id="hook-sub" style="opacity: 0;">
+        Not anymore. Meet OpsResume.
+      </div>
+    </section>
+
+    <!-- SCENE 2-4: WORKSPACE (3.0s - 17.0s) -->
+    <section id="scene-app" class="scene">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="font-size:22px;font-weight:800;" class="aurora-text">OpsResume</span>
+              <span class="mono" style="font-size:13px;padding:3px 10px;border-radius:8px;border:1px solid #1e293b;background:#0f172a;color:#67e8f9;">room-9f2a…4c1e</span>
+            </div>
+            <div class="mono" style="font-size:12px;color:#94a3b8;">StateSync Command Center · Resume-Ready Incident Ops</div>
+          </div>
+        </div>
+
+        <div class="tabs mono">
+          <div class="tab-btn active">Incidents</div>
+          <div class="tab-btn">Runbooks</div>
+          <div class="tab-btn">Timeline</div>
+        </div>
+
+        <div class="top-actions mono">
+          <span id="status-pill" class="pill" style="border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:#6ee7b7;">
+            <span class="dot-wrap">
+              <span id="status-ping" class="dot-ping" style="background:#34d399;"></span>
+              <span id="status-core" class="dot-core" style="background:#34d399;"></span>
+            </span>
+            <span id="status-label">SYNCED</span>
+          </span>
+
+          <span id="version-badge" style="padding:7px 14px;border-radius:9999px;border:1px solid #1e293b;background:#0f172a;font-size:14px;color:#cbd5e1;">v7</span>
+          <span style="padding:7px 14px;border-radius:9999px;border:1px solid #1e293b;background:#0f172a;font-size:14px;color:#6ee7b7;">2 Peers</span>
+          <span id="outbox-badge" style="display:none;padding:7px 14px;border-radius:9999px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.14);font-size:14px;color:#fcd34d;">Outbox: 2</span>
+
+          <div id="offline-btn" class="btn btn-cyan">Simulate Offline</div>
+          <div id="qr-btn" class="btn btn-emerald">Handoff QR</div>
+        </div>
+      </header>
+
+      <div class="main-wrap">
+        <div class="resume-pill-row">
+          <div id="resume-pill" class="resume-pill mono">
+            <span id="resume-pill-text">Resumed v8 from local IndexedDB snapshot</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-label mono"><span>Active Incidents</span><span style="color:#22d3ee;">●</span></div>
+            <div class="kpi-value">3</div>
+            <div class="kpi-sub mono">Live room queue</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label mono"><span>Runbook Progress</span><span style="color:#10b981;">✓</span></div>
+            <div class="kpi-value aurora-text" id="kpi-progress">67%</div>
+            <div class="kpi-sub mono" id="kpi-steps-sub">2/3 steps verified</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label mono"><span>State Checkpoint</span><span style="color:#22d3ee;">◫</span></div>
+            <div class="kpi-value" id="kpi-version">v7</div>
+            <div class="kpi-sub mono">IDB + MongoDB synced</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label mono"><span>Connected Peers</span><span style="color:#10b981;">◈</span></div>
+            <div class="kpi-value">2</div>
+            <div class="kpi-sub mono">Realtime QR handoff ready</div>
+          </div>
+        </div>
+
+        <div class="workspace-grid">
+          <!-- IncidentBoard -->
+          <div class="card panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div class="mono" style="font-size:15px;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.08em;">Incident Queue (3)</div>
+              <div class="btn btn-cyan mono" style="padding:6px 12px;font-size:13px;">+ New Incident</div>
+            </div>
+
+            <div class="inc-card selected">
+              <div>
+                <div style="font-size:18px;font-weight:700;color:#fff;">API Gateway 502 Spike in us-east</div>
+                <div class="mono" style="margin-top:10px;display:flex;gap:10px;font-size:13px;color:#94a3b8;">
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid #1e293b;background:#020617;color:#cbd5e1;">api-gateway</span>
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.12);color:#fcd34d;">investigating</span>
+                  <span id="inc1-ratio">2/3 steps</span>
+                </div>
+              </div>
+              <span class="pill mono" style="border:1px solid rgba(244,63,94,0.4);background:rgba(244,63,94,0.12);color:#fda4af;font-size:12px;">CRITICAL</span>
+            </div>
+
+            <div class="inc-card">
+              <div>
+                <div style="font-size:18px;font-weight:700;color:#e2e8f0;">Redis Cluster Replication Lag</div>
+                <div class="mono" style="margin-top:10px;display:flex;gap:10px;font-size:13px;color:#94a3b8;">
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid #1e293b;background:#020617;color:#cbd5e1;">cache-cluster</span>
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid rgba(6,182,212,0.35);background:rgba(6,182,212,0.12);color:#a5f3fc;">mitigated</span>
+                  <span>2/3 steps</span>
+                </div>
+              </div>
+              <span class="pill mono" style="border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:12px;">WARNING</span>
+            </div>
+
+            <div class="inc-card">
+              <div>
+                <div style="font-size:18px;font-weight:700;color:#e2e8f0;">Worker Queue Drain Complete</div>
+                <div class="mono" style="margin-top:10px;display:flex;gap:10px;font-size:13px;color:#94a3b8;">
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid #1e293b;background:#020617;color:#cbd5e1;">async-jobs</span>
+                  <span style="padding:3px 9px;border-radius:6px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:#6ee7b7;">resolved</span>
+                  <span>3/3 steps</span>
+                </div>
+              </div>
+              <span class="pill mono" style="border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font-size:12px;">HEALTHY</span>
+            </div>
+          </div>
+
+          <!-- RunbookPanel + Scratchpad -->
+          <div class="card panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:14px;">
+              <div>
+                <div class="mono" style="font-size:13px;color:#22d3ee;">api-gateway</div>
+                <div style="font-size:20px;font-weight:700;color:#fff;margin-top:2px;">API Gateway 502 Spike in us-east</div>
+              </div>
+              <span class="pill mono" style="border:1px solid rgba(244,63,94,0.4);background:rgba(244,63,94,0.12);color:#fda4af;font-size:12px;">CRITICAL</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div class="mono" style="display:flex;justify-content:space-between;font-size:13px;color:#cbd5e1;">
+                <span id="runbook-header">RUNBOOK EXECUTION (2/3)</span>
+                <span id="runbook-pct" style="color:#34d399;">67%</span>
+              </div>
+              <div style="height:8px;width:100%;border-radius:9999px;background:#1e293b;overflow:hidden;">
+                <div id="runbook-bar" style="height:100%;width:67%;background:linear-gradient(90deg,#06b6d4,#10b981);"></div>
+              </div>
+
+              <div class="step-item done mono"><span>✓</span><span style="text-decoration:line-through;opacity:0.85;">Verify upstream ingress 5xx error spike</span></div>
+              <div id="step-2" class="step-item mono"><span id="step-2-icon">○</span><span id="step-2-text">Inspect canary v2.4.1 pod logs &amp; CPU</span></div>
+              <div id="step-3" class="step-item mono"><span id="step-3-icon">○</span><span id="step-3-text">Drain bad pods &amp; confirm p99 recovery</span></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px;flex:1;margin-top:4px;">
+              <div class="mono" style="display:flex;justify-content:space-between;font-size:13px;color:#67e8f9;">
+                <span>INCIDENT NOTES &amp; WORKSPACE SCRATCHPAD</span>
+                <span style="color:#64748b;">Live-synced mid-sentence</span>
+              </div>
+              <div class="scratchpad mono">
+                <span id="note-text"></span><span class="caret"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reload Sweep Overlay -->
+      <div id="reload-sweep" class="reload-sweep">
+        <div class="mono" style="font-size:28px;font-weight:700;color:#22d3ee;">↻ Hard Refresh (Offline)</div>
+        <div class="mono" style="font-size:16px;color:#94a3b8;">Booting from Service Worker (/sw.js) → Hydrating IndexedDB…</div>
+      </div>
+
+      <!-- Handoff QR Modal -->
+      <div id="handoff-modal" class="modal-backdrop">
+        <div class="modal-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:18px;margin-bottom:24px;">
+            <div>
+              <div style="font-size:24px;font-weight:800;color:#fff;">Cross-Device Handoff</div>
+              <div class="mono" style="font-size:13px;color:#94a3b8;margin-top:4px;">Scan on mobile to resume this exact incident room.</div>
+            </div>
+            <span class="pill mono" style="border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.14);color:#6ee7b7;font-size:12px;">SYNCED</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:center;">
+            <div style="background:#fff;padding:16px;border-radius:18px;display:flex;align-items:center;justify-content:center;">
+              <!-- Crisp deterministic QR SVG -->
+              <svg width="180" height="180" viewBox="0 0 21 21" shape-rendering="crispEdges">
+                <rect width="21" height="21" fill="#ffffff"/>
+                <path fill="#020617" d="M0,0h7v7h-7z M1,1v5h5v-5z M2,2h3v3h-3z M14,0h7v7h-7z M15,1v5h5v-5z M16,2h3v3h-3z M0,14h7v7h-7z M1,15v5h5v-5z M2,16h3v3h-3z M9,1h2v2h-2z M8,4h3v2h-3z M10,7h2v3h-2z M1,9h3v2h-3z M6,8h2v4h-2z M9,11h3v2h-3z M14,9h2v2h-2z M18,8h3v3h-3z M13,13h3v2h-3z M17,12h2v4h-2z M9,15h2v3h-2z M12,17h3v3h-3z M16,18h4v2h-4z M19,15h2v2h-2z"/>
+              </svg>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="mono" style="font-size:13px;padding:10px 14px;border-radius:10px;border:1px solid #1e293b;background:#020617;color:#67e8f9;">
+                https://opsresume.app/?session=room-9f2a-4c1e
+              </div>
+              <div class="mono" style="font-size:13px;color:#94a3b8;">CONNECTED DEVICES (2)</div>
+              <div class="mono" style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:10px;border:1px solid #1e293b;background:#020617;font-size:13px;">
+                <span style="color:#e2e8f0;">Desktop Browser <span style="color:#22d3ee;">(this device)</span></span>
+                <span style="color:#6ee7b7;">active</span>
+              </div>
+              <div class="mono" style="display:flex;justify-content:space-between;padding:10px 14px;border-radius:10px;border:1px solid #1e293b;background:#020617;font-size:13px;">
+                <span style="color:#e2e8f0;">Mobile Client</span>
+                <span style="color:#6ee7b7;">joined</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Handoff Ready Toast -->
+      <div id="handoff-toast" class="toast">
+        <div style="width:36px;height:36px;border-radius:10px;background:rgba(6,182,212,0.16);display:flex;align-items:center;justify-content:center;color:#22d3ee;font-size:18px;">◈</div>
+        <div class="mono">
+          <div style="font-size:14px;font-weight:700;color:#67e8f9;">Cross-Device Handoff Ready</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Synced live to Mobile Client</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 5: OUTRO (17.0s - 20.0s) -->
+    <section id="scene-outro" class="scene">
+      <div class="brand-icon" style="width:88px;height:88px;border-radius:24px;">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      </div>
+      <div style="font-size:84px;font-weight:800;letter-spacing:-0.03em;" class="aurora-text">OpsResume</div>
+      <div style="font-size:32px;font-weight:600;color:#e2e8f0;">Websites That Resume Themselves.</div>
+      <div class="mono" style="display:flex;gap:14px;margin-top:8px;">
+        <span style="padding:8px 18px;border-radius:9999px;border:1px solid #1e293b;background:rgba(15,23,42,0.8);color:#67e8f9;font-size:16px;">IndexedDB</span>
+        <span style="padding:8px 18px;border-radius:9999px;border:1px solid #1e293b;background:rgba(15,23,42,0.8);color:#6ee7b7;font-size:16px;">Socket.io</span>
+        <span style="padding:8px 18px;border-radius:9999px;border:1px solid #1e293b;background:rgba(15,23,42,0.8);color:#fcd34d;font-size:16px;">MongoDB</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Simulated Pointer -->
+  <svg id="cursor" class="cursor" viewBox="0 0 24 24" fill="#ffffff" stroke="#020617" stroke-width="1.6">
+    <path d="M4 3l7.2 17 2.6-6.2L20 11.2z"/>
+  </svg>
+  <div id="click-ring" class="click-ring"></div>
+
+  <script>
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * clamp(t);
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
+
+    // Deterministic network mesh background (pure function of time t)
+    const canvas = document.getElementById('mesh-canvas');
+    const ctx = canvas.getContext('2d');
+    const nodes = Array.from({ length: 28 }, (_, i) => ({
+      bx: ((i * 197) % 1820) + 50,
+      by: ((i * 131) % 980) + 50,
+      ax: 28 + (i % 5) * 8,
+      ay: 22 + (i % 4) * 9,
+      sp: 0.4 + (i % 6) * 0.12,
+      ph: i * 0.9,
+    }));
+
+    function drawMesh(t) {
+      ctx.clearRect(0, 0, 1920, 1080);
+      const pts = nodes.map((n) => ({
+        x: n.bx + Math.sin(t * n.sp + n.ph) * n.ax,
+        y: n.by + Math.cos(t * n.sp * 0.8 + n.ph) * n.ay,
+      }));
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dx = pts[i].x - pts[j].x;
+          const dy = pts[i].y - pts[j].y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 320) {
+            ctx.strokeStyle = `rgba(6, 182, 212, ${(1 - dist / 320) * 0.25})`;
+            ctx.beginPath();
+            ctx.moveTo(pts[i].x, pts[i].y);
+            ctx.lineTo(pts[j].x, pts[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      for (const p of pts) {
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const fullNotePart1 = 'Rollback v2.4.1 canary — checking';
+    const fullNotePart2 = ' pods now.';
+
+    window.__setTime = function (t) {
+      drawMesh(t);
+
+      const hook = document.getElementById('scene-hook');
+      const app = document.getElementById('scene-app');
+      const outro = document.getElementById('scene-outro');
+      const cursor = document.getElementById('cursor');
+      const ring = document.getElementById('click-ring');
+
+      hook.classList.remove('active');
+      app.classList.remove('active');
+      outro.classList.remove('active');
+      cursor.style.display = 'none';
+      ring.style.display = 'none';
+
+      // SCENE 1: HOOK (0.0 - 3.0s)
+      if (t < 3.0) {
+        hook.classList.add('active');
+        const enter = easeOut(t / 0.45);
+        const exit = t > 2.65 ? clamp((3.0 - t) / 0.35) : 1;
+        hook.style.opacity = enter * exit;
+        document.getElementById('hook-headline').style.transform = `translateY(${lerp(24, 0, enter)}px)`;
+        const subP = easeOut((t - 1.55) / 0.35);
+        document.getElementById('hook-sub').style.opacity = subP;
+        document.getElementById('hook-sub').style.transform = `translateY(${lerp(14, 0, subP)}px)`;
+        return;
+      }
+
+      // SCENE 5: OUTRO (17.0 - 20.0s)
+      if (t >= 17.0) {
+        outro.classList.add('active');
+        const p = easeOut((t - 17.0) / 0.45);
+        outro.style.opacity = p;
+        outro.style.transform = `scale(${lerp(0.96, 1.0, p)})`;
+        return;
+      }
+
+      // SCENES 2-4: WORKSPACE (3.0 - 17.0s)
+      app.classList.add('active');
+      const appIn = easeOut((t - 3.0) / 0.4);
+      const appOut = t > 16.65 ? clamp((17.0 - t) / 0.35) : 1;
+      app.style.opacity = appIn * appOut;
+
+      // Status & Badges
+      const isOffline = t >= 7.8 && t < 12.8;
+      const statusPill = document.getElementById('status-pill');
+      const statusPing = document.getElementById('status-ping');
+      const statusCore = document.getElementById('status-core');
+      const statusLabel = document.getElementById('status-label');
+      const offlineBtn = document.getElementById('offline-btn');
+      const outboxBadge = document.getElementById('outbox-badge');
+
+      if (isOffline) {
+        statusPill.style.borderColor = 'rgba(244,63,94,0.45)';
+        statusPill.style.background = 'rgba(244,63,94,0.14)';
+        statusPill.style.color = '#fda4af';
+        statusPing.style.background = '#fb7185';
+        statusCore.style.background = '#fb7185';
+        statusLabel.textContent = 'OFFLINE';
+        offlineBtn.className = 'btn btn-rose';
+        offlineBtn.textContent = 'Reconnect';
+      } else {
+        statusPill.style.borderColor = 'rgba(16,185,129,0.35)';
+        statusPill.style.background = 'rgba(16,185,129,0.12)';
+        statusPill.style.color = '#6ee7b7';
+        statusPing.style.background = '#34d399';
+        statusCore.style.background = '#34d399';
+        statusLabel.textContent = 'SYNCED';
+        offlineBtn.className = 'btn btn-cyan';
+        offlineBtn.textContent = 'Simulate Offline';
+      }
+
+      // Outbox badge during offline edits (8.8s - 12.8s)
+      if (t >= 8.8 && t < 12.8) {
+        outboxBadge.style.display = 'inline-block';
+        outboxBadge.textContent = t >= 9.4 ? 'Outbox: 2' : 'Outbox: 1';
+      } else {
+        outboxBadge.style.display = 'none';
+      }
+
+      // Version counter
+      const ver = t >= 8.8 ? 'v8' : 'v7';
+      document.getElementById('version-badge').textContent = ver;
+      document.getElementById('kpi-version').textContent = ver;
+
+      // Runbook steps
+      const step2Done = t >= 5.2;
+      const step3Done = t >= 8.8;
+      const doneCount = 1 + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
+      const pct = Math.round((doneCount / 3) * 100);
+
+      document.getElementById('step-2').className = step2Done ? 'step-item done mono' : 'step-item mono';
+      document.getElementById('step-2-icon').textContent = step2Done ? '✓' : '○';
+      document.getElementById('step-2-text').style.textDecoration = step2Done ? 'line-through' : 'none';
+
+      document.getElementById('step-3').className = step3Done ? 'step-item done mono' : 'step-item mono';
+      document.getElementById('step-3-icon').textContent = step3Done ? '✓' : '○';
+      document.getElementById('step-3-text').style.textDecoration = step3Done ? 'line-through' : 'none';
+
+      document.getElementById('runbook-header').textContent = `RUNBOOK EXECUTION (${doneCount}/3)`;
+      document.getElementById('runbook-pct').textContent = `${pct}%`;
+      document.getElementById('runbook-bar').style.width = `${pct}%`;
+      document.getElementById('kpi-progress').textContent = `${pct}%`;
+      document.getElementById('kpi-steps-sub').textContent = `${doneCount}/3 steps verified`;
+      document.getElementById('inc1-ratio').textContent = `${doneCount}/3 steps`;
+
+      // Typing in Scratchpad
+      let noteStr = '';
+      if (t >= 5.6) {
+        const p1 = clamp((t - 5.6) / 1.5);
+        noteStr = fullNotePart1.slice(0, Math.floor(p1 * fullNotePart1.length));
+      }
+      if (t >= 9.0) {
+        const p2 = clamp((t - 9.0) / 0.8);
+        noteStr += fullNotePart2.slice(0, Math.floor(p2 * fullNotePart2.length));
+      }
+      document.getElementById('note-text').textContent = noteStr;
+
+      // Reload Sweep (10.0 - 10.8s)
+      const sweep = document.getElementById('reload-sweep');
+      if (t >= 10.0 && t < 10.85) {
+        sweep.style.display = 'flex';
+        sweep.style.opacity = t < 10.2 ? (t - 10.0) / 0.2 : t > 10.65 ? (10.85 - t) / 0.2 : 1;
+      } else {
+        sweep.style.display = 'none';
+      }
+
+      // Resume Banner
+      const resumePill = document.getElementById('resume-pill');
+      const resumeText = document.getElementById('resume-pill-text');
+      if (t >= 10.85 && t < 12.6) {
+        resumePill.className = 'resume-pill mono';
+        resumePill.style.opacity = easeOut((t - 10.85) / 0.25);
+        resumeText.textContent = '✓ Resumed v8 from local IndexedDB snapshot (offline)';
+      } else if (t >= 12.85 && t < 14.3) {
+        resumePill.className = 'resume-pill emerald mono';
+        resumePill.style.opacity = easeOut((t - 12.85) / 0.25);
+        resumeText.textContent = '✓ Synced 2 queued offline changes to MongoDB';
+      } else {
+        resumePill.style.opacity = 0;
+      }
+
+      // Handoff Modal & Toast (14.2 - 16.65s)
+      const modal = document.getElementById('handoff-modal');
+      const toast = document.getElementById('handoff-toast');
+      if (t >= 14.2 && t < 16.65) {
+        modal.style.display = 'flex';
+        modal.style.opacity = easeOut((t - 14.2) / 0.25);
+      } else {
+        modal.style.display = 'none';
+      }
+
+      if (t >= 15.1 && t < 16.65) {
+        toast.style.display = 'flex';
+        const tp = easeOut((t - 15.1) / 0.25);
+        toast.style.opacity = tp;
+        toast.style.transform = `translateY(${lerp(-16, 0, tp)}px)`;
+      } else {
+        toast.style.display = 'none';
+      }
+
+      // Simulated Cursor choreography
+      const showCursor = (x, y, clickAt = null) => {
+        cursor.style.display = 'block';
+        cursor.style.left = `${x}px`;
+        cursor.style.top = `${y}px`;
+        if (clickAt !== null && t >= clickAt && t < clickAt + 0.35) {
+          const cp = (t - clickAt) / 0.35;
+          ring.style.display = 'block';
+          ring.style.left = `${x - 16}px`;
+          ring.style.top = `${y - 16}px`;
+          ring.style.opacity = 1 - cp;
+          ring.style.transform = `scale(${lerp(0.5, 1.45, cp)})`;
+        }
+      };
+
+      if (t >= 4.4 && t < 5.7) {
+        const p = easeOut((t - 4.4) / 0.6);
+        showCursor(lerp(900, 1080, p), lerp(520, 565, p), 5.15);
+      } else if (t >= 7.1 && t < 8.2) {
+        const p = easeOut((t - 7.1) / 0.6);
+        showCursor(lerp(1200, 1615, p), lerp(350, 42, p), 7.75);
+      } else if (t >= 12.2 && t < 13.2) {
+        const p = easeOut((t - 12.2) / 0.5);
+        showCursor(lerp(1450, 1615, p), lerp(200, 42, p), 12.75);
+      } else if (t >= 13.4 && t < 14.5) {
+        const p = easeOut((t - 13.4) / 0.5);
+        showCursor(lerp(1615, 1785, p), 42, 14.0);
+      }
+    };
+
+    window.__setTime(0);
+  </script>
+</body>
+</html>
