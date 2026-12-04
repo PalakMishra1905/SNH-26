@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search, Server, CheckSquare, X } from 'lucide-react';
 import { useStateSync } from '../../context/StateSyncContext.jsx';
+import { apiUrl } from '../../lib/socket.js';
 import { cn } from '../../lib/cn.js';
 import { SpotlightCard } from '../ui/SpotlightCard.jsx';
 import { StatusPulse } from '../ui/StatusPulse.jsx';
@@ -82,7 +83,7 @@ export function IncidentBoard() {
       let createdIncident = null;
 
       if (typeof navigator === 'undefined' || navigator.onLine) {
-        const res = await fetch('/api/incidents', {
+        const res = await fetch(apiUrl('/api/incidents'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),

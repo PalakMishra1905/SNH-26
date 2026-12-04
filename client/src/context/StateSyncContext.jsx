@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { socket } from '../lib/socket.js';
+import { apiUrl, socket } from '../lib/socket.js';
 import {
   clearOutboxMutations,
   getActiveSessionId,
@@ -481,7 +481,7 @@ export function StateSyncProvider({ children }) {
 
     if (!simulatedOfflineRef.current && (typeof navigator === 'undefined' || navigator.onLine)) {
       try {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}/reset`, {
+        const res = await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sid)}/reset`), {
           method: 'POST',
         });
         if (res.ok) {
